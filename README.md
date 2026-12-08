@@ -1,6 +1,6 @@
 # kothFull — boîte à outils boot2root + King of the Hill
 
-Une boîte à outils de sécurité offensive en un seul fichier bash pour les VM **boot2root** et les machines CTF **King of the Hill**. Aucune dépendance au-delà de coreutils — nmap/curl/nc sont utilisés s'ils sont présents, mais rien n'est obligatoire. Pas d'IA, pas de services externes, aucune installation : copiez un fichier, possédez la machine.
+Boîte à outils de sécurité offensive en un seul script bash, pour les machines **boot2root** et les CTF **King of the Hill** : reconnaissance, exploitation, puis défense de la couronne, depuis la même invite. Rien à installer, aucun service externe, pas d'IA : bash et les outils de base d'une distribution suffisent (coreutils, grep, awk, find, procps). nmap, curl, nc, socat, python, perl, php et rlwrap sont utilisés quand ils sont présents ; sinon le script se rabat sur ce qui reste — scan TCP en pur bash sans nmap, écouteur python sans nc ni rlwrap — et le dit. Copiez un fichier, possédez la machine.
 
 ## Pourquoi
 
