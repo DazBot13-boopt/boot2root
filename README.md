@@ -1,34 +1,34 @@
-# b2r — boot2root + King of the Hill toolkit
+# kothFull — boot2root + King of the Hill toolkit
 
 A single-file bash offensive-security toolkit for **boot2root** VMs and **King of the Hill** CTF machines. Zero dependencies beyond coreutils — nmap/curl/nc are used if present, but nothing is required. No AI, no external services, no setup: copy one file, own the box.
 
 ## Why
 
-Speed wins both games. boot2root is a recon/checklist race; KoTH is a crown-and-defense race. `b2r` compresses both workflows into instant commands — no memorizing flags, no googling reverse shells at 3am.
+Speed wins both games. boot2root is a recon/checklist race; KoTH is a crown-and-defense race. `kothFull` compresses both workflows into instant commands — no memorizing flags, no googling reverse shells at 3am.
 
 ## Quick start
 
 ```bash
-chmod +x b2r
+chmod +x kothFull
 
 # ---- the one-liner: full pipeline + prioritized attack plan
-./b2r auto 10.10.10.5          # scan → fingerprint → auto-tests → plan
+./kothFull auto 10.10.10.5          # scan → fingerprint → auto-tests → plan
 
 # ---- or step by step
-./b2r scan 10.10.10.5          # ports
-./b2r enum 10.10.10.5          # what each service is + what to try first
-./b2r web http://10.10.10.5/   # web recon + dirbust
-./b2r rev me 4444              # reverse shell one-liners for your IP
-./b2r listen 4444              # catch it
+./kothFull scan 10.10.10.5          # ports
+./kothFull enum 10.10.10.5          # what each service is + what to try first
+./kothFull web http://10.10.10.5/   # web recon + dirbust
+./kothFull rev me 4444              # reverse shell one-liners for your IP
+./kothFull listen 4444              # catch it
 # ---- on the target shell:
-./b2r privesc                  # the get-root checklist
-./b2r creds                    # loot everything
+./kothFull privesc                  # the get-root checklist
+./kothFull creds                    # loot everything
 
 # ---- koth: after root
-./b2r recon                    # who else is here, how did they get in
-./b2r harden you               # evict adversaries, strip privesc paths
-./b2r grabd you                # crown loop (survives logout)
-./b2r parryd you               # auto-revert any backdoor they plant
+./kothFull recon                    # who else is here, how did they get in
+./kothFull harden you               # evict adversaries, strip privesc paths
+./kothFull grabd you                # crown loop (survives logout)
+./kothFull parryd you               # auto-revert any backdoor they plant
 ```
 
 ## Commands
@@ -49,11 +49,11 @@ chmod +x b2r
 | | `harden <name>` | evict ssh keys/crons/shells, strip GTFOBins SUID, lock passwords, `chattr +i` the crown |
 | | `parry/parryd <name>` | continuous anti-backdoor watch: auto-locks rogue uid0s, purges re-appearing keys, strips new SUIDs, rewrites the crown |
 | | `status` / `stop` / `unim` | crown state / stop daemons / remove immutable bit |
-| | `install` | copy self to `/usr/local/bin/b2r` |
+| | `install` | copy self to `/usr/local/bin/kothFull` |
 
 ## Design rules
 
-- **one file**: `scp b2r target:/tmp/` and go — nothing to install
+- **one file**: `scp kothFull target:/tmp/` and go — nothing to install
 - **no hard dependencies**: degrades gracefully when nmap/curl/nc are missing
 - **no AI**: deterministic, instant, scriptable
 - **overlayfs-aware**: crown writes create new files (in-place edits fail on overlay KoTH boxes)
@@ -61,7 +61,7 @@ chmod +x b2r
 
 ## Env vars
 
-`B2R_NAME` (your crown name) · `B2R_KING` (default `/root/king.txt`) · `B2R_INTERVAL` (default 1s) · `B2R_LHOST` (your attacking IP) · `B2R_STATE` (state dir)
+`KOTHFULL_NAME` (your crown name) · `KOTHFULL_KING` (default `/root/king.txt`) · `KOTHFULL_INTERVAL` (default 1s) · `KOTHFULL_LHOST` (your attacking IP) · `KOTHFULL_STATE` (state dir)
 
 ## License
 
