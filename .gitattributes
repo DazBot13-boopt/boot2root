@@ -1,0 +1,5 @@
+# Langages du dépôt : sans ces règles, GitHub peut rester bloqué sur « Shell »
+# et ignorer toute l'arborescence rust/.
+*.rs linguist-language=Rust
+*.toml linguist-detectable=false
+Cargo.lock linguist-generated=true
