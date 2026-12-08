@@ -1,0 +1,8 @@
+[package]
+name = "koth-blue"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "King of the Hill defender: crown keeper, integrity watcher, backdoor hunter. Static musl binary, zero external crates."
+
+[dependencies]

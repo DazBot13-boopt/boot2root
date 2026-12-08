@@ -51,6 +51,28 @@ chmod +x kothFull
 | | `status` / `stop` / `unim` | état de la couronne / arrête les démons / retire le bit immuable |
 | | `install` | copie l'outil dans `/usr/local/bin/kothFull` |
 
+## Version Rust (`koth-blue` / `koth-red`)
+
+`rust/` contient une réécriture en deux binaires statiques, **sans aucune
+dépendance externe** :
+
+| binaire | tourne sur | rôle |
+|---|---|---|
+| `koth-blue` | la cible, une fois root | couronne, intégrité de la persistance, chasse aux backdoors |
+| `koth-red` | la machine d'attaque | scanner epoll, empreinte, recon web, reverse shells, écouteur pty |
+
+```bash
+rustup target add x86_64-unknown-linux-musl
+cd rust && cargo build --release --target x86_64-unknown-linux-musl
+```
+
+Pourquoi deux binaires : `kothFull` embarque les deux rôles dans un seul
+script, ce qui oblige à charger du code offensif sur la cible. La version Rust
+sépare les deux — le défenseur est petit, silencieux et sans réseau, l'attaquant
+reste chez vous.
+
+Détails, mesures et limites connues : [`rust/README.md`](rust/README.md).
+
 ## Règles de conception
 
 - **un seul fichier** : `scp kothFull cible:/tmp/` et c'est parti — rien à installer
