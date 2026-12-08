@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # kothFull — boîte à outils boot2root + King of the Hill
-# Un seul fichier bash. Aucune dépendance hors coreutils (+ nmap/listes de mots si présents).
-# Pas d'IA, pas de services externes — la vitesse pure pour les CTF/KoTH/kothFull.
+# Un seul fichier bash. Rien d'autre que les outils de base d'une distribution
+# (coreutils, grep, awk, find, procps) ; nmap, curl, nc, socat, python, perl, php
+# et rlwrap sont utilisés s'ils sont présents, avec un repli à chaque étape.
+# Pas d'IA, pas de services externes — la vitesse pure pour les CTF boot2root et KoTH.
 set -u
 VERSION="2.1.0"
 KING="${KOTHFULL_KING:-/root/king.txt}"
@@ -478,7 +480,7 @@ cmd_status() {
 cmd_install() { cp "$0" /usr/local/bin/kothFull && chmod +x /usr/local/bin/kothFull && info "installé dans /usr/local/bin/kothFull" || die "nécessite root"; }
 
 usage() { cat <<EOF
-kothFull v$VERSION — boîte à outils boot2root + King of the Hill (pas d'IA, pas de dépendances)
+kothFull v$VERSION — boîte à outils boot2root + King of the Hill (pas d'IA, rien à installer)
 
 COUP D'UN SEUL :
   auto <cible> [full] [-v]   PIPELINE COMPLET — scan, empreinte, test auto des
