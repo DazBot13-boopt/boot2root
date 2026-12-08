@@ -1,0 +1,8 @@
+[package]
+name = "koth-red"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Attacker side of the King of the Hill toolkit: epoll port scanner, service fingerprint, web recon, shell generator, pty listener."
+
+[dependencies]
