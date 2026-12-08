@@ -1,0 +1,74 @@
+name: Rust
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust.yml'
+  pull_request:
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: fmt + clippy + tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --all
+
+  musl:
+    name: binaires statiques
+    needs: check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: cargo build --release --target x86_64-unknown-linux-musl
+      - name: Vérifie que les binaires sont statiques
+        run: |
+          set -eu
+          for bin in koth-blue koth-red; do
+            path="target/x86_64-unknown-linux-musl/release/$bin"
+            ls -lh "$path"
+            file "$path"
+            if ldd "$path" 2>&1 | grep -q 'not a dynamic executable\|statically linked'; then
+              echo "$bin : statique OK"
+            else
+              echo "$bin : dynamique, échec"
+              ldd "$path" || true
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koth-toolkit-musl
+          path: |
+            rust/target/x86_64-unknown-linux-musl/release/koth-blue
+            rust/target/x86_64-unknown-linux-musl/release/koth-red
+          if-no-files-found: error
