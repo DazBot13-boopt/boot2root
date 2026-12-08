@@ -5,7 +5,7 @@ Réécriture en Rust de `kothFull`, découpée par rôle :
 | binaire | tourne sur | rôle |
 |---|---|---|
 | `koth-blue` | la cible, une fois root | garder la couronne, annuler la persistance, chasser les reverse shells |
-| `koth-red` | la machine d'attaque | scanner, empreindre, générer des shells, recevoir |
+| `koth-red` | la machine d'attaque | scanner, prendre l'empreinte des services, générer des shells, recevoir |
 
 Aucune dépendance externe : chaque appel système est déclaré à la main dans
 `sys.rs` / `net.rs`. La chaîne d'approvisionnement reste vide et le binaire est
@@ -16,12 +16,16 @@ autonome.
 ```bash
 rustup target add x86_64-unknown-linux-musl
 cargo build --release --target x86_64-unknown-linux-musl
-# target/x86_64-unknown-linux-musl/release/koth-blue   (~517 Ko, statiquement lié)
-# target/x86_64-unknown-linux-musl/release/koth-red    (~589 Ko, statiquement lié)
+# target/x86_64-unknown-linux-musl/release/koth-blue   (521 Ko, statiquement lié)
+# target/x86_64-unknown-linux-musl/release/koth-red    (589 Ko, statiquement lié)
 ```
 
 Le profil `release` active déjà `lto`, `panic = "abort"` et `strip` : pas besoin
-d'un `strip` supplémentaire.
+d'un `strip` supplémentaire. Les binaires n'ont pas de `PT_INTERP` : aucun
+chargeur dynamique, même musl, n'est requis sur la cible.
+
+Les exemples ci-dessous supposent le binaire dans le `PATH`. En local,
+préfixez-les par `target/x86_64-unknown-linux-musl/release/`.
 
 ## koth-blue
 
@@ -30,6 +34,10 @@ d'un `strip` supplémentaire.
 ./koth-blue <pseudo> --once --dry-run  # inspecte, ne modifie rien
 ./koth-blue --help
 ```
+
+À lancer **en root** : sans cela, le bit immutable, les restaurations dans
+`/etc` et les kills échouent. L'outil le signale au démarrage et continue avec
+ce qui reste possible (`--once` et `--dry-run` fonctionnent sans privilège).
 
 ### Modules
 
@@ -51,11 +59,13 @@ immutable), puis surveillance inotify :
 - `/root/.ssh/authorized_keys` et `/home/*/.ssh/authorized_keys`
 
 Sur écriture, troncature, changement d'attributs, suppression ou remplacement
-par un lien symbolique, le fichier est restauré sur place (inode conservé, donc
-la surveillance survit) avec son mode et son propriétaire d'origine. Une passe
-complète toutes les `--verify-secs` rattrape les événements manqués par inotify.
-Les nouveaux fichiers déposés dans un dossier surveillé sont signalés, et
-supprimés avec `--purge-new`.
+par un lien symbolique, le fichier est restauré avec son mode et son
+propriétaire d'origine. Un fichier régulier est réécrit sur place — l'inode est
+conservé, donc la surveillance inotify survit à la restauration ; un `rename`
+n'est utilisé que si la cible a disparu ou est devenue un lien. Une passe
+complète toutes les `--verify-secs` (30 s par défaut) rattrape les événements
+manqués par inotify. Les nouveaux fichiers déposés dans un dossier surveillé
+sont signalés, et supprimés avec `--purge-new`.
 
 **Chasseur de backdoors** (`--proc-interval-ms`, 2000 ms par défaut) — lit
 `/proc` au lieu de lancer des commandes. Les nouveaux pid (suivis par pid *et*
@@ -75,11 +85,18 @@ toute nouvelle connexion établie avec le pid propriétaire.
 
 ### Mesures
 
-Sur cette machine (Debian, noyau 6.8), les trois modules à 200–500 ms
-d'intervalle : **0 tick CPU sur 6 s** (`utime+stime` dans `/proc/<pid>/stat`),
-soit moins de 0,2 % d'un cœur. 22 tests unitaires couvrent les parseurs
-`/proc`, le découpage des événements inotify, les chemins de restauration et
-l'analyse des arguments.
+Mesuré sur cette machine (Debian, noyau 6.8, 11 processus visibles), les trois
+modules aux cadences par défaut (couronne 500 ms, chasseur 2 s, vérification
+30 s) : **12 ticks sur 20 s, soit 0,6 % d'un cœur** (`utime+stime` dans
+`/proc/<pid>/stat`).
+
+Le chasseur porte l'essentiel du coût, parce qu'il relit `/proc` en entier à
+chaque passe : à 200 ms il monte à environ 5 % d'un cœur, à 2 s il est
+négligeable. Laissez la valeur par défaut si la discrétion prime sur la
+réactivité.
+
+22 tests unitaires couvrent les parseurs `/proc`, le découpage des événements
+inotify, les chemins de restauration et l'analyse des arguments.
 
 ## koth-red
 
@@ -94,19 +111,20 @@ l'analyse des arguments.
 
 - **scan** : connect scan non bloquant piloté par `epoll`, un seul thread, des
   milliers de sockets en vol, aucun nmap requis. 10 000 ports sur loopback en
-  **0,21 s**.
+  **0,20 s**.
 - **enum** : scanne si nécessaire, récupère les bannières et donne pour chaque
   port l'indice de premier essai (redis, docker API, nfs, smb, winrm…).
 - **web** : en-têtes, fichiers standards (`.git/HEAD`, `.env`, `server-status`…),
   énumération de répertoires avec liste intégrée ou personnalisée. HTTP est
   parlé nativement ; HTTPS passe par curl quand il est présent.
-- **rev** : 11 shells en une ligne (bash, sh+nc, nc -e, python2/3, perl, php,
-  ruby, socat, powershell) plus la variante base64.
+- **rev** : 10 reverse shells en une ligne (bash, sh+nc, nc -e, python2/3, perl,
+  php, ruby, socat, powershell) plus une variante bash en base64.
 - **listen** : écouteur sur un vrai pty (`openpty` + `TIOCSCTTY`) — readline et
   job control fonctionnent, sans rlwrap ni `script`.
 
-16 tests unitaires couvrent l'analyse des ports, les bannières, le parseur
-d'URL, le parseur de réponses HTTP et le générateur de shells.
+16 tests unitaires couvrent l'analyse des ports, la mise en forme des adresses,
+l'analyse des réponses HTTP, les indices par service et le générateur de shells
+(la base64 est vérifiée par décodage).
 
 ## Limites connues
 
