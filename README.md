@@ -75,6 +75,9 @@ Détails, mesures et limites connues : [`rust/README.md`](rust/README.md).
 
 ## Règles de conception
 
+Valables pour le script `kothFull` ; la version Rust a ses propres compromis,
+décrits dans [`rust/README.md`](rust/README.md).
+
 - **un seul fichier** : `scp kothFull cible:/tmp/` et c'est parti — rien à installer
 - **aucune dépendance dure** : se dégrade proprement quand nmap/curl/nc manquent
 - **pas d'IA** : déterministe, instantané, scriptable
