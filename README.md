@@ -11,7 +11,10 @@ Speed wins both games. boot2root is a recon/checklist race; KoTH is a crown-and-
 ```bash
 chmod +x b2r
 
-# ---- boot2root: attacker machine
+# ---- the one-liner: full pipeline + prioritized attack plan
+./b2r auto 10.10.10.5          # scan → fingerprint → auto-tests → plan
+
+# ---- or step by step
 ./b2r scan 10.10.10.5          # ports
 ./b2r enum 10.10.10.5          # what each service is + what to try first
 ./b2r web http://10.10.10.5/   # web recon + dirbust
@@ -32,9 +35,10 @@ chmod +x b2r
 
 | group | cmd | what it does |
 |---|---|---|
-| attack | `scan <t> [full]` | port scan — nmap if present, bash `/dev/tcp` fallback |
+| one-shot | `auto <t> [full]` | the whole pipeline: ports, fingerprints, live quick-win tests (anon FTP, redis PING, docker /version, smb NULL, showmount, rsync, mongo, elastic, .git/.env probes) → prioritized ATTACK PLAN + report file |
+| attack | `scan <t> [full] [-p ports]` | port scan — nmap if present, bash `/dev/tcp` fallback |
 | | `enum <t>` | per-service fingerprint + first-exploit hints (ftp anon, redis RCE, docker API root, nfs no_root_squash…) |
-| | `web <url>` | headers, `.git`/`.env`/robots probes, embedded dirbust wordlist |
+| | `web <url> [-w list]` | headers, `.git`/`.env`/robots probes, dirbust with built-in or custom wordlist |
 | | `rev <lh> [port]` | reverse shells in bash/sh/nc/python/perl/php/ruby/socat + base64 wrapper |
 | | `listen [port]` | rlwrap'd nc listener + tty upgrade hint |
 | | `tty` | tty upgrade cheat sheet |
