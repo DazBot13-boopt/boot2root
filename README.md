@@ -44,10 +44,10 @@ chmod +x kothFull
 | | `tty` | aide-mémoire d'amélioration du tty |
 | | `privesc` | sudo -l, SUID vs GTFOBins, caps, PATH/crons inscriptibles, groupes docker |
 | | `creds` | récolte de configs/historique/clés/bases |
-| koth | `recon` | disposition de la machine en 10 secondes : adversaires, uid0, clés, écoutes |
+| koth | `recon` | disposition de la machine en 10 secondes : adversaires, uid0, clés, écoutes, persistance (systemd, ld.so.preload, profils, sshd) |
 | | `grab/grabd <nom>` | écrit la couronne en boucle — au premier plan ou détaché |
-| | `harden <nom>` | évince clés ssh/crons/shells, retire les SUID GTFOBins, verrouille les mots de passe, `chattr +i` sur la couronne |
-| | `parry/parryd <nom>` | surveillance anti-backdoor continue : verrouille les uid0 pirates, purge les clés réapparues, retire les nouveaux SUID, réécrit la couronne |
+| | `harden <nom>` | évince clés ssh/crons/shells, verrouille `~/.ssh` et les mots de passe, retire les SUID GTFOBins, évince `ld.so.preload`, signale un `sshd_config` permissif, `chattr +i` sur la couronne |
+| | `parry/parryd <nom>` | surveillance anti-backdoor continue : verrouille les uid0 pirates, purge les clés réapparues, retire les nouveaux SUID, compare ports/unités systemd/`ld.so.preload` à la base, réécrit la couronne |
 | | `status` / `stop` / `unim` | état de la couronne / arrête les démons / retire le bit immuable |
 | | `install` | copie l'outil dans `/usr/local/bin/kothFull` |
 

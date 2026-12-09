@@ -25,6 +25,15 @@ _tcp1()   { timeout 3 bash -c "exec 3<>/dev/tcp/$1/$2 && printf '%b' \"$3\" >&3 
 need_name() { [ -n "$NAME" ] || die "nom requis : KOTHFULL_NAME=you kothFull $CMD  ou  kothFull $CMD <nom>"; }
 is_root() { [ "$(id -u)" = 0 ]; }
 have()  { command -v "$1" >/dev/null 2>&1; }
+ports_now()  {
+    if have ss; then ss -tlnH 2>/dev/null | awk '{print $4}'
+    elif have netstat; then netstat -tln 2>/dev/null | awk 'NR>1{print $4}'
+    else cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk '$4=="0A"{print $2}' |
+         while read -r a; do printf '%d\n' "$((16#${a##*:}))"; done
+    fi | sort -u
+}
+units_now()  { ls -1 /etc/systemd/system/*.service /etc/systemd/system/*.timer 2>/dev/null | sort; }
+persist_hash() { cat /etc/systemd/system/*.service /etc/systemd/system/*.timer /etc/profile.d/* /etc/rc.local /etc/ld.so.preload /root/.bashrc /root/.profile /home/*/.bashrc /home/*/.profile 2>/dev/null | md5sum; }
 
 # ============================================================ BOOT2ROOT
 # ---------------------------------------------------------- scan
@@ -390,12 +399,24 @@ cmd_recon() {
     hdr "comptes uid0"; awk -F: '$3==0' /etc/passwd
     hdr "couronne"; ls -la "$KING" 2>/dev/null; cat "$KING" 2>/dev/null
     hdr "écoutes"; (ss -tlnp 2>/dev/null || netstat -tlnp 2>/dev/null) | head -20
+    if [ -f "$STATE_DIR/ports-baseline" ]; then
+        np=$(ports_now | comm -23 - "$STATE_DIR/ports-baseline" | tr '\n' ' ')
+        dp=$(ports_now | comm -13 - "$STATE_DIR/ports-baseline" | tr '\n' ' ')
+        [ -n "${np// /}" ] && warn "nouveaux ports depuis la base : $np"
+        [ -n "${dp// /}" ] && warn "ports disparus depuis la base : $dp"
+    fi
     hdr "clés ssh"; for d in /root/.ssh /home/*/.ssh; do [ -d "$d" ] && ls -la "$d" 2>/dev/null; done
     hdr "SUID (non standards)"
     find / -xdev -perm -4000 -type f 2>/dev/null | grep -vE '^/(usr/)?(bin|sbin)/(su|sudo|passwd|mount|umount|ping|chsh|chfn|newgrp|gpasswd|ssh-agent|pkexec|polkit-agent-helper-1|unix_chkpwd|pt_chown|dbus-daemon-launch-helper|Xorg|snap-confine|login|crontab|at|chage|expiry|fusermount3?|ntfs-3g|ksu|staprun|tcpdump|wireshark|userhelper|squid|pam_timestamp_check|sudoedit|wall|write|screen|mtr|traceroute)$' | head -30
     hdr "caps"; getcap -r / 2>/dev/null | head -10
     hdr "docker.sock"; ls -la /var/run/docker.sock /run/docker.sock 2>/dev/null
     hdr "crons"; cat /etc/crontab 2>/dev/null | grep -vE '^#|^$' | head -10; ls /var/spool/cron 2>/dev/null
+    hdr "persistance"
+    [ -s /etc/ld.so.preload ] && { warn "ld.so.preload non vide (préchargement rootkit) :"; cat /etc/ld.so.preload; }
+    units_now | head -10
+    grep -HiE '^(AuthorizedKeysCommand|PermitRootLogin|PasswordAuthentication|PermitEmptyPasswords)' /etc/ssh/sshd_config 2>/dev/null
+    grep -HnE 'curl|wget|base64 -d|/dev/tcp|bash -i' /etc/profile.d/* /etc/rc.local /root/.bashrc /root/.profile /home/*/.bashrc /home/*/.profile 2>/dev/null | head -10
+    atq 2>/dev/null | head -5
     hdr "processus suspects"; ps aux 2>/dev/null | grep -iE 'nc |ncat|socat|bash -i|sh -i|/dev/tcp|python[0-9]? .*reverse|miner' | grep -v grep | head -10
     warn "GTFOBins : n'importe quel SUID ci-dessus → gtfobins.github.io = une commande vers root"
 }
@@ -408,6 +429,9 @@ cmd_harden() {
         u="${kd%/.*}"; u="${u#/home/}"; [ "$u" = "$me" ] && continue
         [ -f "$kd/authorized_keys" ] && mv "$kd/authorized_keys" "$STATE_DIR/evicted/$u.keys" 2>/dev/null && info "clés évincées : $u"
     done
+    for d in /root/.ssh /home/*/.ssh; do [ -d "$d" ] && chmod 700 "$d" 2>/dev/null; done
+    for f in /root/.ssh/authorized_keys /home/*/.ssh/authorized_keys; do [ -f "$f" ] && chmod 600 "$f" 2>/dev/null; done
+    info "permissions ~/.ssh verrouillées"
     while IFS=: read -r u _ uid _ _ _ sh; do
         case "$u" in root|"$me"|sync|shutdown|halt|operator) continue;; esac
         [ "$uid" -ge 1000 ] || case "$sh" in */sh|*/bash) ;; *) continue;; esac
@@ -434,6 +458,12 @@ cmd_harden() {
         [ -f "$c" ] || continue; u="${c##*/}"; { [ "$u" = root ] || [ "$u" = "$me" ]; } && continue
         mv "$c" "$STATE_DIR/evicted/cron-$u" 2>/dev/null && info "crontab évincée : $u"
     done
+    if [ -s /etc/ld.so.preload ]; then
+        mv /etc/ld.so.preload "$STATE_DIR/evicted/ld.so.preload" 2>/dev/null && info "ld.so.preload évincé"
+    fi
+    grep -qiE '^PermitRootLogin[[:space:]]+yes' /etc/ssh/sshd_config 2>/dev/null && warn "sshd : PermitRootLogin yes"
+    grep -qiE '^PasswordAuthentication[[:space:]]+yes' /etc/ssh/sshd_config 2>/dev/null && warn "sshd : PasswordAuthentication yes"
+    grep -qiE '^PermitEmptyPasswords[[:space:]]+yes' /etc/ssh/sshd_config 2>/dev/null && warn "sshd : PermitEmptyPasswords yes"
     info "terminé — 'kothFull grabd $NAME' puis 'kothFull parryd $NAME'"
 }
 cmd_unim() { chattr -i "$KING" 2>/dev/null && info "de nouveau modifiable" || warn "rien à faire"; }
@@ -443,8 +473,13 @@ cmd_parry() {
         awk -F: '{print $1":"$3":"$6}' /etc/passwd 2>/dev/null | sort; echo ---keys
         for d in /root/.ssh /home/*/.ssh; do [ -f "$d/authorized_keys" ] && md5sum "$d/authorized_keys" 2>/dev/null; done
         echo ---crons; cat /etc/crontab /etc/cron.d/* /var/spool/cron/* /var/spool/cron/crontabs/* 2>/dev/null | md5sum
-        echo ---suid; find / -xdev -perm -4000 -type f 2>/dev/null | sort | md5sum; } ; }
-    [ -f "$STATE_DIR/baseline" ] || { snap > "$STATE_DIR/baseline"; info "base de référence enregistrée"; }
+        echo ---suid; find / -xdev -perm -4000 -type f 2>/dev/null | sort | md5sum
+        echo ---ports; ports_now
+        echo ---units; units_now
+        echo ---persist; persist_hash; } ; }
+    mkdir -p "$STATE_DIR/evicted"
+    [ -f "$STATE_DIR/suid-baseline" ] || find / -xdev -perm -4000 -type f 2>/dev/null | sort > "$STATE_DIR/suid-baseline"
+    [ -f "$STATE_DIR/baseline" ] || { snap > "$STATE_DIR/baseline"; ports_now > "$STATE_DIR/ports-baseline"; units_now > "$STATE_DIR/units-baseline"; info "base de référence enregistrée"; }
     info "parry surveille toutes les ${INTERVAL}s"
     while :; do
         snap > "$STATE_DIR/now"
@@ -459,6 +494,19 @@ cmd_parry() {
             find / -xdev -perm -4000 -type f 2>/dev/null | while read -r f; do
                 grep -qxF "$f" "$STATE_DIR/suid-baseline" 2>/dev/null || { case "$f" in */su|*/sudo) continue;; esac; chmod u-s "$f" && warn "SUID retiré : $f"; }
             done
+            ports_now > "$STATE_DIR/ports-now"
+            np=$(comm -13 "$STATE_DIR/ports-baseline" "$STATE_DIR/ports-now" | tr '\n' ' ')
+            dp=$(comm -23 "$STATE_DIR/ports-baseline" "$STATE_DIR/ports-now" | tr '\n' ' ')
+            [ -n "${np// /}" ] && warn "nouveaux ports en écoute : $np"
+            [ -n "${dp// /}" ] && warn "ports disparus : $dp"
+            mv "$STATE_DIR/ports-now" "$STATE_DIR/ports-baseline"
+            units_now > "$STATE_DIR/units-now"
+            comm -13 "$STATE_DIR/units-baseline" "$STATE_DIR/units-now" | head -5 | while read -r u; do warn "unité systemd ajoutée : $u"; done
+            mv "$STATE_DIR/units-now" "$STATE_DIR/units-baseline"
+            if [ -s /etc/ld.so.preload ]; then
+                mv /etc/ld.so.preload "$STATE_DIR/evicted/ld.so.preload" 2>/dev/null && warn "ld.so.preload retiré"
+            fi
+            grep -qiE '^AuthorizedKeysCommand' /etc/ssh/sshd_config 2>/dev/null && warn "sshd : AuthorizedKeysCommand présent"
             [ -f "$KING" ] && ! grep -qxF "$NAME" "$KING" && { chattr -i "$KING"; printf '%s\n' "$NAME" > "$KING"; chattr +i "$KING"; warn "couronne réécrite"; }
             snap > "$STATE_DIR/baseline"
         fi
@@ -499,11 +547,11 @@ ATTAQUE (manuel) :
   creds                     récolte d'identifiants (configs, historique, clés, bases)
 
 KOTH (couronne) :
-  recon                     vue de la machine en 10 s : privesc, adversaires, écoutes
+  recon                     vue de la machine en 10 s : privesc, adversaires, écoutes, persistance
   grab  <nom>               boucle couronne au premier plan
   grabd <nom>               boucle couronne détachée (survit à la déconnexion)
   harden <nom>              évince clés/shells, retire les SUID, verrouille les mots de passe
-  parry <nom>               surveillance anti-backdoor (annule la persistance)
+  parry <nom>               anti-backdoor (clés, SUID, ports, unités, ld.so.preload)
   parryd <nom>              idem, détaché
   status / stop / unim      état couronne / arrête les boucles / chattr -i
   install                   → /usr/local/bin/kothFull
