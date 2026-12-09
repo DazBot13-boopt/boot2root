@@ -113,6 +113,7 @@ fn run_once(cfg: &cli::Config) {
     let mut immutable_warned = false;
     if !cfg.no_king {
         match king::tick(cfg, &mut immutable_warned) {
+            Ok(true) if cfg.dry_run => log::info("couronne : reprise possible (simulation)"),
             Ok(true) => log::info("couronne : reprise"),
             Ok(false) => log::info("couronne : déjà à nous"),
             Err(err) => log::warn(format!("couronne : {err}")),
