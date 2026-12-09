@@ -46,7 +46,7 @@ pub fn tick(cfg: &Config, immutable_warned: &mut bool) -> io::Result<bool> {
 
     if cfg.dry_run {
         log::hit(format!(
-            "la couronne contient '{}' (reprise pour '{}')",
+            "la couronne contient '{}' (à reprendre pour '{}')",
             current.trim(),
             cfg.name
         ));
