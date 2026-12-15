@@ -35,16 +35,17 @@ chmod +x kothFull
 
 | groupe | cmd | ce que ça fait |
 |---|---|---|
-| coup unique | `auto <t> [full]` | tout le pipeline : ports, empreintes, tests de gains rapides en direct (FTP anonyme, PING redis, docker /version, SMB NULL, showmount, rsync, mongo, elastic, sondes .git/.env) → PLAN D'ATTAQUE priorisé + fichier de rapport |
+| coup unique | `auto <t> [full]` | tout le pipeline : ports (+ `9999` KoTH par défaut), empreintes, tests de gains rapides en direct (FTP anonyme, PING redis, docker /version, SMB NULL, showmount, rsync, mongo, elastic, sondes .git/.env/backdoor/admin/login, lecture du service roi, commentaires et flags exposés en HTML/CSS/JS) → PLAN D'ATTAQUE priorisé + fichier de rapport |
 | attaque | `scan <t> [full] [-p ports]` | scan de ports — nmap si présent, sinon repli bash `/dev/tcp` |
-| | `enum <t>` | empreinte par service + premiers indices d'exploitation (ftp anon, RCE redis, root via API docker, nfs no_root_squash…) |
-| | `web <url> [-w liste]` | en-têtes, sondes `.git`/`.env`/robots, dirbust avec liste intégrée ou personnalisée |
+| | `enum <t>` | empreinte par service + premiers indices d'exploitation (ftp anon, RCE redis, root via API docker, nfs no_root_squash, service roi KoTH sur 9999…) |
+| | `web <url> [-w liste]` | en-têtes, sondes `.git`/`.env`/robots, extraction des commentaires HTML/CSS/JS et des flags exposés, dirbust avec liste intégrée (dont `backdoor`, `api/login`…) ou personnalisée |
 | | `rev <lh> [port]` | reverse shells en bash/sh/nc/python/perl/php/ruby/socat + wrapper base64 |
 | | `listen [port]` | écouteur nc avec rlwrap + indice d'amélioration du tty |
 | | `tty` | aide-mémoire d'amélioration du tty |
 | | `privesc` | sudo -l, SUID vs GTFOBins, caps, PATH/crons inscriptibles, groupes docker |
 | | `creds` | récolte de configs/historique/clés/bases |
-| koth | `recon` | disposition de la machine en 10 secondes : adversaires, uid0, clés, écoutes, persistance (systemd, ld.so.preload, profils, sshd) |
+| koth | `king <cible>` | interroge le service roi sur le port `9999` et affiche le nom du roi actuel |
+| | `recon` | disposition de la machine en 10 secondes : adversaires, uid0, clés, écoutes, persistance (systemd, ld.so.preload, profils, sshd) |
 | | `grab/grabd <nom>` | écrit la couronne en boucle — au premier plan ou détaché |
 | | `harden <nom>` | évince clés ssh/crons/shells, verrouille `~/.ssh` et les mots de passe, retire les SUID GTFOBins, évince `ld.so.preload`, signale un `sshd_config` permissif, `chattr +i` sur la couronne |
 | | `parry/parryd <nom>` | surveillance anti-backdoor continue : verrouille les uid0 pirates, purge les clés réapparues, retire les nouveaux SUID, compare ports/unités systemd/`ld.so.preload` à la base, réécrit la couronne |
@@ -86,7 +87,7 @@ décrits dans [`rust/README.md`](rust/README.md).
 
 ## Variables d'environnement
 
-`KOTHFULL_NAME` (nom de votre couronne) · `KOTHFULL_KING` (défaut `/root/king.txt`) · `KOTHFULL_INTERVAL` (défaut 1 s) · `KOTHFULL_LHOST` (votre IP d'attaque) · `KOTHFULL_STATE` (répertoire d'état)
+`KOTHFULL_NAME` (nom de votre couronne) · `KOTHFULL_KING` (défaut `/root/king.txt`) · `KOTHFULL_INTERVAL` (défaut 1 s) · `KOTHFULL_LHOST` (votre IP d'attaque) · `KOTHFULL_STATE` (répertoire d'état) · `KOTHFULL_EXTRA_PORTS` (ports à sonder en plus du scan, défaut `9999`)
 
 ## Licence
 
